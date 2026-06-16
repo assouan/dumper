@@ -26,7 +26,5 @@ The default style is automatic: ANSI colors in CLI and HTML in web contexts.
 ```php
 use A\Dumper\Dumper;
 
-echo Dumper::create(Dumper::TEXT)->render($value);
-echo Dumper::create(Dumper::COLORED)->render($value);
-echo Dumper::create(Dumper::HTML)->render($value);
+Dumper::dump($value);
 ```
