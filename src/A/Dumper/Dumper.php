@@ -6,7 +6,6 @@ namespace A\Dumper;
 
 use A\Dumper\Renderer\AnsiRenderer;
 use A\Dumper\Renderer\HtmlRenderer;
-use A\Dumper\Renderer\RendererInterface;
 
 class Dumper
 {
@@ -34,223 +33,109 @@ class Dumper
         $renderer::render_end();
     }
 
-    /**
-     * @param class-string<RendererInterface> $renderer
-     * @param array<int, true> $objects
-     */
     protected static function dump_value(string $renderer, mixed $value, ?string $label, string $prefix, bool $is_last, int $depth, array &$objects) : void
     {
         if ($depth >= self::MAX_DEPTH)
         {
-            $renderer::render_limit($label, $prefix, $is_last, 'max depth');
+            $renderer::render_line($label, $prefix, $is_last, $renderer::render_comment('... max depth'));
             return;
         }
 
-        switch (gettype($value))
+        if (is_array($value))
         {
-            case 'NULL':
-                $renderer::render_null($label, $prefix, $is_last);
-                break;
-
-            case 'boolean':
-                $renderer::render_boolean($value, $label, $prefix, $is_last);
-                break;
-
-            case 'integer':
-                $renderer::render_integer($value, $label, $prefix, $is_last);
-                break;
-
-            case 'double':
-                $renderer::render_float($value, $label, $prefix, $is_last);
-                break;
-
-            case 'string':
-                $renderer::render_string(
-                    static::short_string($value),
-                    strlen($value),
-                    strlen($value) > self::MAX_STRING_LENGTH,
-                    $label,
-                    $prefix,
-                    $is_last,
-                );
-                break;
-
-            case 'array':
-                static::dump_array($renderer, $value, $label, $prefix, $is_last, $depth, $objects);
-                break;
-
-            case 'object':
-                static::dump_object($renderer, $value, $label, $prefix, $is_last, $depth, $objects);
-                break;
-
-            case 'resource':
-                $renderer::render_resource($value, $label, $prefix, $is_last);
-                break;
-
-            case 'resource (closed)':
-                $renderer::render_closed_resource($label, $prefix, $is_last);
-                break;
-
-            default:
-                $renderer::render_unknown($value, $label, $prefix, $is_last);
-                break;
-        }
-    }
-
-    /**
-     * @param class-string<RendererInterface> $renderer
-     * @param array<int, true> $objects
-     */
-    protected static function dump_array(string $renderer, array $value, ?string $label, string $prefix, bool $is_last, int $depth, array &$objects) : void
-    {
-        $renderer::render_array($value, $label, $prefix, $is_last);
-
-        $count = count($value);
-        $index = 0;
-        $child_prefix = $label === null ? '' : $renderer::child_prefix($prefix, $is_last);
-
-        foreach ($value as $key => $item)
-        {
-            if ($index >= self::MAX_ITEMS)
-            {
-                $renderer::render_limit(null, $child_prefix, true, 'max items');
-                break;
-            }
-
-            $child_is_last = $index === $count - 1 OR $index === self::MAX_ITEMS - 1;
-
-            if ($count > self::MAX_ITEMS AND $index === self::MAX_ITEMS - 1)
-            {
-                $child_is_last = false;
-            }
-
-            static::dump_value($renderer, $item, (string)$key, $child_prefix, $child_is_last, $depth + 1, $objects);
-            $index++;
-        }
-    }
-
-    /**
-     * @param class-string<RendererInterface> $renderer
-     * @param array<int, true> $objects
-     */
-    protected static function dump_object(string $renderer, object $value, ?string $label, string $prefix, bool $is_last, int $depth, array &$objects) : void
-    {
-        $id = spl_object_id($value);
-
-        if (isset($objects[$id]))
-        {
-            $renderer::render_recursion($label, $prefix, $is_last);
+            $renderer::render_line($label, $prefix, $is_last, $renderer::render_type('array') . $renderer::render_comment(' (size=' . count($value) . ')'));
+            static::dump_children($renderer, $value, $label, $prefix, $is_last, $depth, $objects);
             return;
         }
 
-        $properties = static::object_properties($value);
-        $renderer::render_object($value, $label, $prefix, $is_last);
-
-        $objects[$id] = true;
-        $count = count($properties);
-        $index = 0;
-        $child_prefix = $label === null ? '' : $renderer::child_prefix($prefix, $is_last);
-
-        foreach ($properties as $name => $property_value)
+        if (is_object($value))
         {
-            if ($index >= self::MAX_ITEMS)
+            $id = spl_object_id($value);
+
+            if (isset($objects[$id]))
             {
-                $renderer::render_limit(null, $child_prefix, true, 'max items');
-                break;
+                $renderer::render_line($label, $prefix, $is_last, $renderer::render_comment('*RECURSION*'));
+                return;
             }
 
-            $child_is_last = $index === $count - 1 OR $index === self::MAX_ITEMS - 1;
-
-            if ($property_value instanceof \ReflectionProperty)
-            {
-                if (!$property_value->isInitialized($value))
-                {
-                    $renderer::render_uninitialized($name, $child_prefix, $child_is_last);
-                }
-                else
-                {
-                    static::dump_value($renderer, $property_value->getValue($value), $name, $child_prefix, $child_is_last, $depth + 1, $objects);
-                }
-            }
-            else
-            {
-                static::dump_value($renderer, $property_value, $name, $child_prefix, $child_is_last, $depth + 1, $objects);
-            }
-
-            $index++;
+            $renderer::render_line($label, $prefix, $is_last, $renderer::render_type('object') . $renderer::render_comment(' (' . $value::class . ')'));
+            $objects[$id] = true;
+            static::dump_children($renderer, static::object_properties($value), $label, $prefix, $is_last, $depth, $objects, $value);
+            unset($objects[$id]);
+            return;
         }
 
-        unset($objects[$id]);
+        $renderer::render_line($label, $prefix, $is_last, match (gettype($value))
+        {
+            'NULL' => $renderer::render_keyword('null'),
+            'boolean' => $renderer::render_keyword($value ? 'true' : 'false'),
+            'integer' => $renderer::render_number((string)$value),
+            'double' => $renderer::render_number(match (true)
+            {
+                is_nan($value) => 'NAN',
+                $value === INF => 'INF',
+                $value === -INF => '-INF',
+                default => (string)$value,
+            }),
+            'string' => static::render_string($renderer, $value),
+            'resource' => $renderer::render_comment('resource (' . get_resource_type($value) . ')'),
+            'resource (closed)' => $renderer::render_comment('resource (closed)'),
+            default => $renderer::render_comment(get_debug_type($value)),
+        });
     }
 
-    /**
-     * @return array<string, mixed|\ReflectionProperty>
-     */
+    protected static function dump_children(string $renderer, array $children, ?string $label, string $prefix, bool $is_last, int $depth, array &$objects, ?object $object = null) : void
+    {
+        $count = count($children);
+        $prefix = $renderer::child_prefix($label, $prefix, $is_last);
+        $shown = min($count, self::MAX_ITEMS);
+        $index = 0;
+
+        foreach (array_slice($children, 0, self::MAX_ITEMS, true) as $name => $child)
+        {
+            $last = ++$index === $shown && $count <= self::MAX_ITEMS;
+
+            if ($child instanceof \ReflectionProperty)
+            {
+                if (!$child->isInitialized($object))
+                {
+                    $renderer::render_line((string)$name, $prefix, $last, $renderer::render_comment('uninitialized'));
+                    continue;
+                }
+
+                $child = $child->getValue($object);
+            }
+
+            static::dump_value($renderer, $child, (string)$name, $prefix, $last, $depth + 1, $objects);
+        }
+
+        if ($count > self::MAX_ITEMS)
+        {
+            $renderer::render_line('', $prefix, true, $renderer::render_comment('... max items'));
+        }
+    }
+
     protected static function object_properties(object $value) : array
     {
-        $reflection = new \ReflectionObject($value);
         $properties = [];
 
-        foreach ($reflection->getProperties() as $property)
+        foreach ((new \ReflectionObject($value))->getProperties() as $property)
         {
             if (!$property->isStatic())
             {
-                $properties[static::property_name($property)] = $property;
+                $properties['$' . $property->getName()] = $property;
             }
         }
 
-        if ($properties !== [])
-        {
-            return $properties;
-        }
-
-        foreach ((array)$value as $name => $property_value)
-        {
-            $properties[static::debug_property_name($name)] = $property_value;
-        }
-
-        return $properties;
+        return $properties ?: (array)$value;
     }
 
-    protected static function property_name(\ReflectionProperty $property) : string
+    protected static function render_string(string $renderer, string $value) : string
     {
-        if ($property->isPublic())
-        {
-            return '$' . $property->getName();
-        }
+        $length = strlen($value);
+        $value = addcslashes(substr($value, 0, self::MAX_STRING_LENGTH), "\0..\37\\\"");
 
-        if ($property->isProtected())
-        {
-            return 'protected $' . $property->getName();
-        }
-
-        return 'private ' . $property->getDeclaringClass()->getShortName() . '::$' . $property->getName();
-    }
-
-    protected static function debug_property_name(int|string $name) : string
-    {
-        $name = (string)$name;
-
-        if (str_starts_with($name, "\0*\0"))
-        {
-            return 'protected $' . substr($name, 3);
-        }
-
-        if (str_starts_with($name, "\0"))
-        {
-            $parts = explode("\0", $name);
-
-            if (count($parts) >= 3)
-            {
-                return 'private ' . $parts[1] . '::$' . $parts[2];
-            }
-        }
-
-        return $name;
-    }
-
-    protected static function short_string(string $value) : string
-    {
-        return addcslashes(substr($value, 0, self::MAX_STRING_LENGTH), "\0..\37\\\"");
+        return $renderer::render_string('"' . $value . ($length > self::MAX_STRING_LENGTH ? '...' : '') . '"')
+            . ' ' . $renderer::render_comment('(length=' . $length . ')');
     }
 }
