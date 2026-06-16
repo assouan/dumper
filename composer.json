@@ -1,0 +1,18 @@
+{
+    "name": "assouan/dumper",
+    "description": "Dumping utilities for the A PHP libraries.",
+    "type": "library",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "A\\Dumper\\": "src/A/Dumper/"
+        },
+        "files": [
+            "include/dump.php",
+            "include/dd.php"
+        ]
+    }
+}
