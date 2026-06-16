@@ -6,6 +6,12 @@ namespace A\Dumper\Renderer;
 
 class TextRendererInterface implements RendererInterface
 {
+
+
+
+
+
+
     protected const INDENT = '    ';
 
     public function render(array $values, int $max_depth, int $max_items, int $max_string_length) : string

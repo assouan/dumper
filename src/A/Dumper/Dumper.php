@@ -37,7 +37,7 @@ class Dumper
             case 'boolean': $renderer->render_boolean($value); break;
             case 'integer': $renderer->render_integer($value); break;
             case 'float'  : $renderer->render_float($value); break;
-            case 'string' : $renderer->render_string($value); break;
+            case 'string' : $renderer->render_string(substr($value, 0, self::MAX_STRING_LENGTH)); break;
             // Array
             case 'array':
                 $renderer->render_array($value);
@@ -46,9 +46,10 @@ class Dumper
                     if ($depth >= self::MAX_DEPTH OR $counter >= self::MAX_ITEMS)
                     {
                         echo '...';
+                        break;
                     }
                     $renderer->render_array_key($k);
-                    static::xxx($v, $depth, $counter);
+                    static::dump_value($v, $depth, $counter);
                 }
                 $renderer->render_array_end();
                 break;
@@ -60,9 +61,10 @@ class Dumper
                     if ($depth >= self::MAX_DEPTH OR $counter >= self::MAX_ITEMS)
                     {
                         echo '...';
+                        break;
                     }
                     $renderer->render_object_property($k);
-                    static::xxx($v, $depth, $counter);
+                    static::dump_value($v, $depth, $counter);
                 }
                 $renderer->render_object_end();
                 break;

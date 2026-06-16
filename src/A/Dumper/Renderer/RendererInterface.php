@@ -6,16 +6,16 @@ namespace A\Dumper\Renderer;
 
 interface RendererInterface
 {
-    public function common(string $value) : string;
-    public function number(string $value) : string;
-    public function xxxxx(string $value) : string;
-    public function xxxxx(string $value) : string;
-    public function xxxxx(string $value) : string;
-    public function xxxxx(string $value) : string;
-    public function xxxxx(string $value) : string;
-    public function xxxxx(string $value) : string;
-    public function xxxxx(string $value) : string;
-
-
-    public function render(array $values, int $max_depth, int $max_items, int $max_string_length) : string;
+    public static function render_null() : void;
+    public static function render_boolean(bool $value) : void;
+    public static function render_integer(int $value) : void;
+    public static function render_float(float $value) : void;
+    public static function render_string(string $value) : void;
+    public static function render_array(array $value) : void;
+    public static function render_array_key(string $value) : void;
+    public static function render_array_end() : void;
+    public static function render_object(object $value) : void;
+    public static function render_object_key(string $value) : void;
+    public static function render_object_end() : void;
+    public static function render_resource(string $value) : void;
 }
